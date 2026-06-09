@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useReducer, useRef } from "react";
+import { useState, useEffect, useReducer, useRef, useMemo } from "react";
 import { DailyIssue } from "@/lib/types";
 import ArticleCard from "./ArticleCard";
+import CategoryFilter from "./CategoryFilter";
 import DateNav from "./DateNav";
 
 function getTodayUTC(): string {
@@ -33,8 +34,15 @@ function fetchReducer(_state: FetchState, action: FetchAction): FetchState {
 export default function ArticleList() {
   const [date, setDate] = useState(getTodayUTC());
   const [retryCount, setRetryCount] = useState(0);
+  const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set());
   const [state, dispatch] = useReducer(fetchReducer, { status: "loading" });
   const abortRef = useRef<AbortController | null>(null);
+
+  const filteredArticles = useMemo(() => {
+    if (state.status !== "success") return [];
+    if (selectedCategories.size === 0) return state.issue.articles;
+    return state.issue.articles.filter((a) => selectedCategories.has(a.category));
+  }, [state, selectedCategories]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,6 +92,7 @@ export default function ArticleList() {
   return (
     <div className="flex-1">
       <DateNav currentDate={date} onDateChange={handleDateChange} />
+      <CategoryFilter selected={selectedCategories} onChange={setSelectedCategories} />
 
       <div className="max-w-3xl mx-auto px-4 pb-8">
         {state.status === "loading" && (
@@ -127,14 +136,25 @@ export default function ArticleList() {
         {state.status === "success" && (
           <>
             {state.issue.articles.length > 0 ? (
-              <div className="flex flex-col gap-3">
-                {state.issue.articles.map((article, idx) => (
-                  <ArticleCard
-                    key={`${article.title}-${idx}`}
-                    article={article}
-                  />
-                ))}
-              </div>
+              filteredArticles.length > 0 ? (
+                <div className="flex flex-col gap-3">
+                  {filteredArticles.map((article, idx) => (
+                    <ArticleCard
+                      key={`${article.title}-${idx}`}
+                      article={article}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
+                  <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                    No articles in the selected categories.
+                  </p>
+                  <p className="text-xs text-zinc-400 dark:text-zinc-500">
+                    Try selecting different categories above.
+                  </p>
+                </div>
+              )
             ) : (
               <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
